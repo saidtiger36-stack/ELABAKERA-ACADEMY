@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>أكاديمية العباقرة | مستر أحمد عوض</title>
+  <style>
+    :root{
+      --orange:#ff8c00;
+      --sky:#38bdf8;
+      --dark:#0f172a;
+      --light:#f8fafc;
+    }
+    *{box-sizing:border-box;font-family:Tahoma, Arial}
+    body{margin:0;background:linear-gradient(135deg,var(--sky),#e0f2fe);color:var(--dark)}
+    header{background:#fff;border-bottom:4px solid var(--orange);padding:16px;position:sticky;top:0}
+    .wrap{max-width:1100px;margin:auto}
+    h1{margin:0;color:var(--orange)}
+    h2{margin:6px 0 0;color:#0369a1}
+    .topbar{display:flex;gap:12px;align-items:center;justify-content:space-between}
+    .btn{background:var(--orange);color:#fff;border:none;border-radius:8px;padding:8px 14px;cursor:pointer}
+    .btn.alt{background:#0284c7}
+    .btn.danger{background:#dc2626}
+    main{padding:24px}
+    .card{background:#fff;border-radius:14px;padding:18px;box-shadow:0 10px 25px rgba(0,0,0,.08);margin-bottom:18px}
+    label{display:block;margin-top:10px;font-weight:bold}
+    input,select,textarea{width:100%;padding:10px;border-radius:8px;border:1px solid #cbd5e1}
+    table{width:100%;border-collapse:collapse;margin-top:12px}
+    th,td{border:1px solid #e5e7eb;padding:8px;text-align:center}
+    th{background:#e0f2fe}
+    footer{background:#fff;border-top:4px solid var(--orange);padding:16px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+    .hidden{display:none}
+    .note{color:#0369a1;font-size:14px}
+  </style>
+</head>
+<body>
+<header>
+  <div class="wrap topbar">
+    <div>
+      <h1>أكاديمية العباقرة</h1>
+      <h2>مستر أحمد عوض</h2>
+    </div>
+    <button class="btn alt" onclick="openAdmin()">لوحة المسئول</button>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- ولي الأمر -->
+  <div class="card">
+    <h3>دخول ولي الأمر</h3>
+    <label>اسم الطالب</label>
+    <input id="pName" placeholder="اكتب اسم الطالب" />
+    <label>كلمة المرور</label>
+    <input id="pPass" type="password" placeholder="كلمة المرور" />
+    <button class="btn" style="margin-top:12px" onclick="parentLogin()">عرض المستوى</button>
+    <p class="note">ولي الأمر يمكنه العرض فقط ولا يستطيع التعديل.</p>
+  </div>
+
+  <div id="parentResult" class="card hidden"></div>
+
+  <!-- لوحة المسئول -->
+  <div id="adminPanel" class="card hidden">
+    <h3>لوحة تحكم المدرس</h3>
+    <div class="grid">
+      <div>
+        <label>اسم الطالب</label><input id="aName" />
+        <label>كلمة المرور</label><input id="aPass" />
+        <label>الحضور (%)</label><input id="aAttend" type="number" />
+        <label>الواجب (%)</label><input id="aHW" type="number" />
+        <label>الالتزام</label><select id="aCommit"><option>ممتاز</option><option>جيد</option><option>مقبول</option></select>
+        <label>التفاعل</label><select id="aInteract"><option>عالي</option><option>متوسط</option><option>ضعيف</option></select>
+        <label>المستوى العام</label><select id="aLevel"><option>ممتاز</option><option>جيد جداً</option><option>جيد</option><option>يحتاج دعم</option></select>
+        <button class="btn" style="margin-top:10px" onclick="addStudent()">إضافة / تحديث</button>
+      </div>
+      <div>
+        <h4>جميع الطلاب</h4>
+        <table>
+          <thead><tr><th>الاسم</th><th>الحضور</th><th>الواجب</th><th>تحكم</th></tr></thead>
+          <tbody id="studentsTable"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>﴿وَقُل رَّبِّ زِدْنِي عِلْمًا﴾</p>
+    <p>قال ﷺ: «من سلك طريقًا يلتمس فيه علمًا سهّل الله له به طريقًا إلى الجنة»</p>
+  </div>
+</footer>
+
+<!-- Firebase -->
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import { getFirestore, collection, getDocs, addDoc, deleteDoc, doc, query, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyAz8RWfNSLqykfG1FHJVbZesvRhgduvI4s",
+    authDomain: "elabakera-academy.firebaseapp.com",
+    projectId: "elabakera-academy",
+    storageBucket: "elabakera-academy.firebasestorage.app",
+    messagingSenderId: "117080381130",
+    appId: "1:117080381130:web:64cac092055b2a5347c633"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+
+  const ADMIN_PASSWORD = '2012';
+
+  async function parentLogin(){
+    const name=pName.value.trim();
+    const pass=pPass.value.trim();
+    const q=query(collection(db,'students'),where('name','==',name),where('pass','==',pass));
+    const snap=await getDocs(q);
+    if(snap.empty){alert('بيانات غير صحيحة');return}
+    const s=snap.docs[0].data();
+    parentResult.classList.remove('hidden');
+    parentResult.innerHTML=`<h3>مستوى الطالب: ${s.name}</h3>
+      <ul>
+        <li>الحضور: ${s.attend}%</li>
+        <li>الواجب: ${s.hw}%</li>
+        <li>الالتزام: ${s.commit}</li>
+        <li>التفاعل: ${s.interact}</li>
+        <li>المستوى العام: ${s.level}</li>
+      </ul>`;
+  }
+
+  async function openAdmin(){
+    const p=prompt('أدخل كلمة مرور لوحة المسئول');
+    if(p===ADMIN_PASSWORD){adminPanel.classList.remove('hidden');render()} else alert('كلمة مرور خاطئة');
+  }
+
+  async function addStudent(){
+    await addDoc(collection(db,'students'),{
+      name:aName.value,pass:aPass.value,attend:aAttend.value,hw:aHW.value,
+      commit:aCommit.value,interact:aInteract.value,level:aLevel.value
+    });
+    alert('تم الحفظ');render();
+  }
+
+  async function delStudent(name){
+    const q=query(collection(db,'students'),where('name','==',name));
+    const snap=await getDocs(q);
+    snap.forEach(async d=>await deleteDoc(doc(db,'students',d.id)));
+    render();
+  }
+
+  async function render(){
+    studentsTable.innerHTML='';
+    const snap=await getDocs(collection(db,'students'));
+    snap.forEach(d=>{
+      const s=d.data();
+      studentsTable.innerHTML+=`<tr>
+        <td>${s.name}</td><td>${s.attend}%</td><td>${s.hw}%</td>
+        <td><button class='btn danger' onclick='delStudent("${s.name}")'>حذف</button></td>
+      </tr>`;
+    });
+  }
+
+  window.parentLogin=parentLogin;
+  window.openAdmin=openAdmin;
+  window.addStudent=addStudent;
+  window.delStudent=delStudent;
+</script>
+</body>
+</html>
